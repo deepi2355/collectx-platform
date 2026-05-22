@@ -5,9 +5,46 @@ import Modal from '../components/Modal'
 import { useToast } from '../components/Toast'
 import { useAuth } from '../context/AuthContext'
 
-const emptyAction  = { loanAccountId: '', customerId: '', actionType: 'NOTICE', caseNumber: '', courtName: '', filedDate: '', notes: '' }
-const emptyWriteoff = { loanAccountId: '', customerId: '', writeOffAmount: '', reason: '', approvedBy: '' }
-const emptyRecovery = { loanAccountId: '', customerId: '', recoveredAmount: '', recoveryDate: '', recoveryType: 'CASH', notes: '' }
+const emptyAction  = { loanAccountId: '', customerId: '', actionType: 'NOTICE', caseNumber: '', courtName: '', filedDate: '', notes: '', status: 'OPEN' }
+const emptyWriteoff = { loanAccountId: '', customerId: '', writeOffAmount: '', reason: '', approvedBy: '', status: 'DRAFT' }
+const emptyRecovery = { loanAccountId: '', customerId: '', recoveredAmount: '', recoveryDate: '', recoveryType: 'CASH', notes: '', status: 'PENDING' }
+
+// Enum options matching backend enums exactly
+const LEGAL_STATUSES   = ['OPEN', 'NOTICE_SENT', 'HEARING', 'DECREE', 'DISPOSED']
+const WRITEOFF_STATUSES = ['DRAFT', 'PENDING', 'POSTED', 'REVERSED']
+const RECOVERY_STATUSES = ['PENDING', 'COMPLETED', 'FAILED']
+
+// Status colour map for inline select
+const statusColor = {
+  OPEN: '#3b82f6', NOTICE_SENT: '#8b5cf6', HEARING: '#f59e0b',
+  DECREE: '#10b981', DISPOSED: '#6b7280',
+  DRAFT: '#6b7280', PENDING: '#f59e0b', POSTED: '#10b981', REVERSED: '#ef4444',
+  COMPLETED: '#10b981', FAILED: '#ef4444',
+}
+
+function StatusSelect({ value, options, onChange, disabled }) {
+  return (
+    <select
+      value={value || ''}
+      onChange={e => onChange(e.target.value)}
+      disabled={disabled}
+      style={{
+        border: `1.5px solid ${statusColor[value] || '#d1d5db'}`,
+        borderRadius: 6,
+        padding: '3px 8px',
+        fontSize: 12,
+        fontWeight: 600,
+        color: statusColor[value] || '#374151',
+        background: '#fff',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        outline: 'none',
+        minWidth: 120,
+      }}
+    >
+      {options.map(o => <option key={o} value={o}>{o.replace(/_/g, ' ')}</option>)}
+    </select>
+  )
+}
 
 export default function Legal() {
   const [tab,         setTab]        = useState('actions')
@@ -56,6 +93,7 @@ export default function Legal() {
         courtName: actionForm.courtName,
         filedDate: actionForm.filedDate,
         notes: actionForm.notes,
+        status: actionForm.status,
       })
       toast('Legal action filed', 'success')
       // Optimistically add the new action to the list immediately, then do a full refresh
@@ -76,6 +114,7 @@ export default function Legal() {
         writeOffAmount: Number(woForm.writeOffAmount),
         reason: woForm.reason,
         approvedBy: woForm.approvedBy,
+        status: woForm.status,
       })
       toast('Write-off recorded', 'success')
       if (res.data) setWriteoffs(prev => [...prev, res.data])
@@ -95,6 +134,7 @@ export default function Legal() {
         recoveryDate: recForm.recoveryDate,
         recoveryType: recForm.recoveryType,
         notes: recForm.notes,
+        status: recForm.status,
       })
       toast('Recovery recorded', 'success')
       if (res.data) setRecoveries(prev => [...prev, res.data])
@@ -102,6 +142,31 @@ export default function Legal() {
       setTimeout(loadAll, 300)
     } catch (err) { toast(err.response?.data?.message || 'Failed to record recovery', 'error') }
     finally { setSaving(false) }
+  }
+
+  // ── STATUS UPDATE HANDLERS ────────────────────────────────────────────────
+  const updateLegalStatus = async (id, status) => {
+    try {
+      const res = await client.patch(`/legal/action/${id}/status`, { status })
+      setActions(prev => prev.map(a => a.legalActionId === id ? { ...a, status: res.data.status } : a))
+      toast(`Status updated to ${status.replace(/_/g, ' ')}`, 'success')
+    } catch (err) { toast(err.response?.data?.message || 'Failed to update status', 'error') }
+  }
+
+  const updateWriteOffStatus = async (id, status) => {
+    try {
+      const res = await client.patch(`/legal/writeoff/${id}/status`, { status })
+      setWriteoffs(prev => prev.map(w => w.writeOffId === id ? { ...w, status: res.data.status } : w))
+      toast(`Status updated to ${status}`, 'success')
+    } catch (err) { toast(err.response?.data?.message || 'Failed to update status', 'error') }
+  }
+
+  const updateRecoveryStatus = async (id, status) => {
+    try {
+      const res = await client.patch(`/legal/recovery/${id}/status`, { status })
+      setRecoveries(prev => prev.map(r => r.recoveryId === id ? { ...r, status: res.data.status } : r))
+      toast(`Status updated to ${status}`, 'success')
+    } catch (err) { toast(err.response?.data?.message || 'Failed to update status', 'error') }
   }
 
   const totalWrittenOff = writeoffs.reduce((s, w) => s + (w.writeOffAmount || 0), 0)
@@ -179,7 +244,14 @@ export default function Legal() {
                       <td className="td-mono" style={{ fontSize: 12 }}>{a.caseNumber || '—'}</td>
                       <td>{a.courtName || '—'}</td>
                       <td className="text-muted">{a.filedDate || '—'}</td>
-                      <td><Badge value={a.status || 'INITIATED'} /></td>
+                      <td>
+                        <StatusSelect
+                          value={a.status || 'OPEN'}
+                          options={LEGAL_STATUSES}
+                          onChange={val => updateLegalStatus(a.legalActionId, val)}
+                          disabled={!canFileAction}
+                        />
+                      </td>
                     </tr>
                   ))}
                   {actions.length === 0 && <tr><td colSpan={8}><div className="empty-state"><p>No legal actions filed</p></div></td></tr>}
@@ -201,7 +273,14 @@ export default function Legal() {
                       <td style={{ fontWeight: 600, color: '#ef4444' }}>₹{Number(w.writeOffAmount || 0).toLocaleString()}</td>
                       <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.reason || '—'}</td>
                       <td>{w.approvedBy || '—'}</td>
-                      <td><Badge value={w.status || 'DISPOSED'} /></td>
+                      <td>
+                        <StatusSelect
+                          value={w.status || 'POSTED'}
+                          options={WRITEOFF_STATUSES}
+                          onChange={val => updateWriteOffStatus(w.writeOffId, val)}
+                          disabled={!canWriteOff}
+                        />
+                      </td>
                     </tr>
                   ))}
                   {writeoffs.length === 0 && <tr><td colSpan={7}><div className="empty-state"><p>No write-offs recorded</p></div></td></tr>}
@@ -212,7 +291,7 @@ export default function Legal() {
             {tab === 'recoveries' && (
               <table>
                 <thead>
-                  <tr><th>Recovery ID</th><th>Loan ID</th><th>Customer</th><th>Recovered</th><th>Type</th><th>Date</th><th>Notes</th></tr>
+                  <tr><th>Recovery ID</th><th>Loan ID</th><th>Customer</th><th>Recovered</th><th>Type</th><th>Date</th><th>Notes</th><th>Status</th></tr>
                 </thead>
                 <tbody>
                   {recoveries.map(r => (
@@ -223,10 +302,18 @@ export default function Legal() {
                       <td style={{ fontWeight: 600, color: '#10b981' }}>₹{Number(r.recoveredAmount || 0).toLocaleString()}</td>
                       <td><Badge value={r.recoveryType || 'CASH'} /></td>
                       <td className="text-muted">{r.recoveryDate || '—'}</td>
-                      <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--muted)', fontSize: 12 }}>{r.notes || '—'}</td>
+                      <td style={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--muted)', fontSize: 12 }}>{r.notes || '—'}</td>
+                      <td>
+                        <StatusSelect
+                          value={r.status || 'PENDING'}
+                          options={RECOVERY_STATUSES}
+                          onChange={val => updateRecoveryStatus(r.recoveryId, val)}
+                          disabled={!canRecordRecovery}
+                        />
+                      </td>
                     </tr>
                   ))}
-                  {recoveries.length === 0 && <tr><td colSpan={7}><div className="empty-state"><p>No recoveries recorded</p></div></td></tr>}
+                  {recoveries.length === 0 && <tr><td colSpan={8}><div className="empty-state"><p>No recoveries recorded</p></div></td></tr>}
                 </tbody>
               </table>
             )}
@@ -270,9 +357,17 @@ export default function Legal() {
                 <input className="form-input" placeholder="e.g. Civil Court, Mumbai" value={actionForm.courtName} onChange={set(setActionForm)('courtName')} />
               </div>
             </div>
-            <div className="form-group">
-              <label className="form-label">Notes</label>
-              <textarea className="form-textarea" placeholder="Additional remarks…" value={actionForm.notes} onChange={set(setActionForm)('notes')} />
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Status</label>
+                <select className="form-select" value={actionForm.status} onChange={set(setActionForm)('status')}>
+                  {LEGAL_STATUSES.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Notes</label>
+                <textarea className="form-textarea" placeholder="Additional remarks…" value={actionForm.notes} onChange={set(setActionForm)('notes')} />
+              </div>
             </div>
           </div>
           <div className="modal-footer">
@@ -304,9 +399,17 @@ export default function Legal() {
               <label className="form-label">Approved By</label>
               <input className="form-input" placeholder="e.g. CFO / Credit Head" value={woForm.approvedBy} onChange={set(setWoForm)('approvedBy')} required />
             </div>
-            <div className="form-group">
-              <label className="form-label">Reason</label>
-              <textarea className="form-textarea" placeholder="Write-off justification…" value={woForm.reason} onChange={set(setWoForm)('reason')} required />
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Status</label>
+                <select className="form-select" value={woForm.status} onChange={set(setWoForm)('status')}>
+                  {WRITEOFF_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Reason</label>
+                <textarea className="form-textarea" placeholder="Write-off justification…" value={woForm.reason} onChange={set(setWoForm)('reason')} required />
+              </div>
             </div>
           </div>
           <div className="modal-footer">
@@ -340,11 +443,19 @@ export default function Legal() {
                 <input className="form-input" type="date" value={recForm.recoveryDate} onChange={set(setRecForm)('recoveryDate')} required />
               </div>
             </div>
-            <div className="form-group">
-              <label className="form-label">Recovery Type</label>
-              <select className="form-select" value={recForm.recoveryType} onChange={set(setRecForm)('recoveryType')}>
-                {['CASH', 'AUCTION', 'SETTLEMENT', 'COURT_ORDER', 'INSURANCE'].map(t => <option key={t}>{t}</option>)}
-              </select>
+            <div className="form-grid">
+              <div className="form-group">
+                <label className="form-label">Recovery Type</label>
+                <select className="form-select" value={recForm.recoveryType} onChange={set(setRecForm)('recoveryType')}>
+                  {['CASH', 'AUCTION', 'SETTLEMENT', 'COURT_ORDER', 'INSURANCE'].map(t => <option key={t}>{t}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Status</label>
+                <select className="form-select" value={recForm.status} onChange={set(setRecForm)('status')}>
+                  {RECOVERY_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
             </div>
             <div className="form-group">
               <label className="form-label">Notes</label>

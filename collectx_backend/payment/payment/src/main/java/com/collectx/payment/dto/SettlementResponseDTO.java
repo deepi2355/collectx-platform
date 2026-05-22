@@ -3,9 +3,7 @@ package com.collectx.payment.dto;
 import lombok.Builder;
 import lombok.Data;
 
-/**
- * DTO returned for Settlement responses.
- */
+
 @Data
 @Builder
 public class SettlementResponseDTO {
@@ -16,6 +14,6 @@ public class SettlementResponseDTO {
     private Double settlementAmount;
     private Double waiverAmount;
     private String reason;
-    private String approvalStatus; // REQUESTED / APPROVED / REJECTED
-    private String status;         // ACTIVE / COMPLETED
+    private String approvalStatus;
+    private String status;
 }

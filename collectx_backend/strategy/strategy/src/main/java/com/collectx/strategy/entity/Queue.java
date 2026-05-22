@@ -17,6 +17,8 @@ public class Queue {
     private String name;
 
     private String bucketScope;
+    private String riskBand;    // LOW / MED / HIGH — links queue to a specific rule
+
     private String territory;
 
     private Integer capacity;

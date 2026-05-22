@@ -13,4 +13,5 @@ public class RecoveryRequestDTO {
     private String recoveryDate;   // "yyyy-MM-dd"
     private String recoveryType;   // CASH / AUCTION / SETTLEMENT / COURT_ORDER / INSURANCE
     private String notes;
+    private String status;    // optional — defaults to PENDING if not provided
 }

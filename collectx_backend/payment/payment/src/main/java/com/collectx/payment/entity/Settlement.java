@@ -14,16 +14,14 @@ public class Settlement {
     private Long settlementId;
 
     private Long loanAccountId;
-    private Long agentId;            // ✅ required by frontend
-    private Long customerId;         // ✅ required by frontend
-
-    private Double settlementAmount; // ✅ renamed from offerAmount
+    private Long agentId;
+    private Long customerId;
+    private Double settlementAmount;
     private Double waiverAmount;
-    private String reason;           // ✅ renamed from termsJson
+    private String reason;
+    @Enumerated(EnumType.STRING)
+    private ApprovalStatus approvalStatus;
 
     @Enumerated(EnumType.STRING)
-    private ApprovalStatus approvalStatus; // REQUESTED / APPROVED / REJECTED
-
-    @Enumerated(EnumType.STRING)
-    private SettlementStatus status;       // ACTIVE / COMPLETED
+    private SettlementStatus status;
 }

@@ -37,7 +37,7 @@ public class JwtFilter extends OncePerRequestFilter {
                 Claims claims = jwtUtil.extractAllClaims(token);
                 String role = claims.get("role", String.class);
 
-                // Check if role already has ROLE_ prefix to avoid ROLE_ROLE_ADMIN
+
                 String authorityName = role.startsWith("ROLE_") ? role : "ROLE_" + role;
 
                 List<GrantedAuthority> authorities =
@@ -52,7 +52,7 @@ public class JwtFilter extends OncePerRequestFilter {
 
                 SecurityContextHolder.getContext().setAuthentication(auth);
             } catch (Exception e) {
-                // Token is invalid or expired - clear context to ensure safety
+
                 SecurityContextHolder.clearContext();
             }
         }

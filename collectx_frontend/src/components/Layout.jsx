@@ -14,7 +14,7 @@ import Notifications from '../pages/Notifications'
 import Customers from '../pages/Customers'
 import UserManagement from '../pages/UserManagement'
 
-// ── SVG Icon Components ─────────────────────────────────────────────────────
+
 const Icon = ({ d, d2 }) => (
   <svg viewBox="0 0 24 24">
     <path d={d} />

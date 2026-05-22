@@ -20,6 +20,6 @@ public class JwtUtil {
                 .verifyWith(SECRET_KEY)
                 .build()
                 .parseSignedClaims(token)
-                .getPayload(); // .getBody() is now .getPayload()
+                .getPayload();
     }
 }

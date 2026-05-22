@@ -16,22 +16,20 @@ public class DunningController {
 
     private final DunningService service;
 
-    // ── LOG CONTACT ATTEMPT ───────────────────────────────────────────────────
-    // Runs all 4 policy checks: DoNotCall · Consent · MaxAttempts/day · MinGap
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT', 'SUPERVISOR')")
     @PostMapping("/attempt")
     public AttemptResponseDTO attempt(@RequestBody AttemptRequestDTO req) {
         return service.makeAttempt(req);
     }
 
-    // ── GET ALL ATTEMPTS ──────────────────────────────────────────────────────
+
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPERVISOR', 'COMPLIANCE')")
     @GetMapping("/attempts")
     public List<AttemptResponseDTO> getAll() {
         return service.getAllAttempts();
     }
 
-    // ── GET ATTEMPTS FOR ONE LOAN ─────────────────────────────────────────────
+
     @PreAuthorize("hasAnyRole('ADMIN', 'AGENT', 'SUPERVISOR', 'COMPLIANCE')")
     @GetMapping("/attempts/loan/{loanId}")
     public List<AttemptResponseDTO> getByLoan(@PathVariable Long loanId) {

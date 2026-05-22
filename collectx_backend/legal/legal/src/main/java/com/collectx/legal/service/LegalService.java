@@ -4,7 +4,7 @@ import com.collectx.legal.dto.*;
 import com.collectx.legal.entity.LegalAction;
 import com.collectx.legal.entity.Recovery;
 import com.collectx.legal.entity.WriteOff;
-import com.collectx.legal.enums.LegalStatus;
+import com.collectx.legal.enums.RecoveryStatus;
 import com.collectx.legal.enums.WriteOffStatus;
 import com.collectx.legal.repository.LegalRepository;
 import com.collectx.legal.repository.RecoveryRepository;
@@ -41,7 +41,7 @@ public class LegalService {
         action.setCourtName(dto.getCourtName());
         action.setFiledDate(dto.getFiledDate() != null ? LocalDate.parse(dto.getFiledDate()) : null);
         action.setNotes(dto.getNotes());
-        action.setStatus(LegalStatus.OPEN);
+        action.setStatus(dto.getStatus() != null ? dto.getStatus() : "OPEN");  // plain String
 
         LegalAction saved = legalRepo.save(action);
         log.info("Legal action filed with id={}", saved.getLegalId());
@@ -57,7 +57,7 @@ public class LegalService {
         w.setWriteOffAmount(dto.getWriteOffAmount());
         w.setReason(dto.getReason());
         w.setApprovedBy(dto.getApprovedBy());
-        w.setStatus(WriteOffStatus.POSTED);
+        w.setStatus(dto.getStatus() != null ? WriteOffStatus.valueOf(dto.getStatus().toUpperCase()) : WriteOffStatus.DRAFT);
 
         WriteOff saved = writeOffRepo.save(w);
         log.info("Write-off recorded with id={}", saved.getWriteOffId());
@@ -74,10 +74,57 @@ public class LegalService {
         r.setRecoveryType(dto.getRecoveryType());
         r.setRecoveryDate(dto.getRecoveryDate() != null ? LocalDate.parse(dto.getRecoveryDate()) : null);
         r.setNotes(dto.getNotes());
+        r.setStatus(dto.getStatus() != null ? RecoveryStatus.valueOf(dto.getStatus().toUpperCase()) : RecoveryStatus.PENDING);
 
         Recovery saved = recoveryRepo.save(r);
         log.info("Recovery recorded with id={}", saved.getRecoveryId());
         return toRecoveryResponse(saved);
+    }
+
+    // ── PAYMENT AUTO-TRIGGER ──────────────────────────────────────────────────
+
+    public void onPayment(Long loanAccountId, Long customerId, Double amount) {
+        log.info("Payment event received for loanId={} amount={}", loanAccountId, amount);
+
+        // If write-off exists for this loan → auto-create Recovery
+        writeOffRepo.findByLoanAccountId(loanAccountId).ifPresent(writeOff -> {
+            Recovery r = new Recovery();
+            r.setLoanAccountId(loanAccountId);
+            r.setCustomerId(customerId);
+            r.setRecoveredAmount(amount);
+            r.setRecoveryType("PAYMENT");
+            r.setRecoveryDate(LocalDate.now());
+            r.setNotes("Auto-recovery triggered by payment");
+            r.setStatus(RecoveryStatus.COMPLETED);
+            recoveryRepo.save(r);
+            log.info("Auto-recovery created for loanId={} amount={}", loanAccountId, amount);
+        });
+    }
+
+    // ── UPDATE STATUS ─────────────────────────────────────────────────────────
+
+    public LegalActionResponseDTO updateLegalStatus(Long id, String status) {
+        log.info("Updating legal action id={} to status={}", id, status);
+        LegalAction action = legalRepo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Legal action not found: " + id));
+        action.setStatus(status);  // plain String
+        return toLegalResponse(legalRepo.save(action));
+    }
+
+    public WriteOffResponseDTO updateWriteOffStatus(Long id, String status) {
+        log.info("Updating write-off id={} to status={}", id, status);
+        WriteOff w = writeOffRepo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Write-off not found: " + id));
+        w.setStatus(WriteOffStatus.valueOf(status.toUpperCase()));
+        return toWriteOffResponse(writeOffRepo.save(w));
+    }
+
+    public RecoveryResponseDTO updateRecoveryStatus(Long id, String status) {
+        log.info("Updating recovery id={} to status={}", id, status);
+        Recovery r = recoveryRepo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Recovery not found: " + id));
+        r.setStatus(RecoveryStatus.valueOf(status.toUpperCase()));
+        return toRecoveryResponse(recoveryRepo.save(r));
     }
 
     // ── GET ALL ───────────────────────────────────────────────────────────────
@@ -108,7 +155,7 @@ public class LegalService {
                 .caseNumber(a.getCaseNumber())
                 .courtName(a.getCourtName())
                 .filedDate(a.getFiledDate() != null ? a.getFiledDate().toString() : null)
-                .status(a.getStatus() != null ? a.getStatus().name() : null)
+                .status(a.getStatus())  // plain String — no .name() needed
                 .notes(a.getNotes())
                 .build();
     }

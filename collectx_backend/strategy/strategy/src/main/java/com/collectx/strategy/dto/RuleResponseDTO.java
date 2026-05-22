@@ -15,5 +15,4 @@ public class RuleResponseDTO {
     private String riskBand;
     private Integer priority;
     private String status;
-    private String expression;
 }

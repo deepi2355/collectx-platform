@@ -3,9 +3,7 @@ package com.collectx.payment.dto;
 import lombok.Builder;
 import lombok.Data;
 
-/**
- * DTO returned for Payment responses.
- */
+
 @Data
 @Builder
 public class PaymentResponseDTO {

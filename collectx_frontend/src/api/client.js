@@ -1,7 +1,7 @@
 import axios from 'axios'
 
 const client = axios.create({
-  baseURL: '',          // vite proxy handles routing to :8888
+  baseURL: '',          
   headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 })

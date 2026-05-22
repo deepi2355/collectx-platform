@@ -6,6 +6,9 @@ import lombok.Data;
 
 @Entity
 @Data
+@Table(uniqueConstraints = {
+    @UniqueConstraint(columnNames = "loan_account_id")
+})
 public class WriteOff {
 
     @Id

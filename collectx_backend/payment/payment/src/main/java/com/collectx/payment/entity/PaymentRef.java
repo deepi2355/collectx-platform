@@ -12,16 +12,16 @@ public class PaymentRef {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long paymentId;          // ✅ renamed from paymentRefId
+    private Long paymentId;
 
     private Long loanAccountId;
-    private Long agentId;            // ✅ required by frontend
-    private Long customerId;         // ✅ required by frontend
+    private Long agentId;
+    private Long customerId;
 
     private Double amount;
-    private LocalDate paymentDate;   // ✅ renamed from paidDate
-    private String paymentMode;      // ✅ renamed from mode (String: CASH/CHEQUE/UPI/NEFT/RTGS)
-    private String referenceNumber;  // ✅ renamed from referenceNo
+    private LocalDate paymentDate;
+    private String paymentMode;
+    private String referenceNumber;
 
     @Enumerated(EnumType.STRING)
     private PaymentStatus status;

@@ -1,6 +1,5 @@
 package com.collectx.legal.entity;
 
-import com.collectx.legal.enums.LegalStatus;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -26,8 +25,10 @@ public class LegalAction {
 
     private LocalDate filedDate;
 
-    @Enumerated(EnumType.STRING)
-    private LegalStatus status;
+    // ✅ Stored as plain String — avoids MySQL ENUM column truncation issue.
+    // Valid values: OPEN / NOTICE_SENT / HEARING / DECREE / DISPOSED
+    @Column(length = 50)
+    private String status;
 
     private String notes;
 }

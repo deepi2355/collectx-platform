@@ -8,6 +8,7 @@ import com.collectx.payment.enums.ApprovalStatus;
 import com.collectx.payment.enums.PTPStatus;
 import com.collectx.payment.enums.PaymentStatus;
 import com.collectx.payment.enums.SettlementStatus;
+import com.collectx.payment.feign.LegalClient;
 import com.collectx.payment.feign.NotificationClient;
 import com.collectx.payment.feign.PortfolioClient;
 import com.collectx.payment.feign.ReportingClient;
@@ -37,8 +38,9 @@ public class PaymentService {
     private final NotificationClient notificationClient;
     private final ReportingClient reportingClient;
     private final PortfolioClient portfolioClient;
+    private final LegalClient legalClient;
 
-    // ── CREATE PTP ────────────────────────────────────────────────────────────
+
 
     public PTPResponseDTO createPTP(PTPRequestDTO dto) {
         log.info("Creating PTP for loan={} customer={} amount={}", dto.getLoanAccountId(), dto.getCustomerId(), dto.getPromisedAmount());
@@ -58,7 +60,7 @@ public class PaymentService {
         return toPTPResponse(saved);
     }
 
-    // ── RECORD PAYMENT ────────────────────────────────────────────────────────
+
 
     public PaymentResponseDTO makePayment(PaymentRequestDTO dto, String token) {
         log.info("Recording payment amount={} mode={} for loan={}", dto.getAmount(), dto.getPaymentMode(), dto.getLoanAccountId());
@@ -76,7 +78,7 @@ public class PaymentService {
         PaymentRef saved = paymentRepo.save(payment);
         log.info("Payment recorded with id={}", saved.getPaymentId());
 
-        // Apply payment to portfolio (update principal/interest OS)
+
         try {
             Map<String, Object> body = new HashMap<>();
             body.put("loanAccountId", dto.getLoanAccountId());
@@ -86,7 +88,7 @@ public class PaymentService {
             log.warn("Portfolio balance update failed for loan={} — {}", dto.getLoanAccountId(), e.getMessage());
         }
 
-        // Check and update any open PTPs for this loan
+
         List<PTP> ptps = ptpRepo.findByLoanAccountId(dto.getLoanAccountId());
         for (PTP ptp : ptps) {
             if (ptp.getStatus() == PTPStatus.OPEN) {
@@ -107,7 +109,6 @@ public class PaymentService {
             }
         }
 
-        // Report performance
         try {
             Map<String, Object> reportBody = new HashMap<>();
             reportBody.put("agentId", dto.getAgentId() != null ? dto.getAgentId() : 1);
@@ -122,10 +123,21 @@ public class PaymentService {
             log.warn("Reporting failed for payment id={} — {}", saved.getPaymentId(), e.getMessage());
         }
 
+        // Notify legal service — auto-creates Recovery if write-off exists for this loan
+        try {
+            Map<String, Object> legalBody = new HashMap<>();
+            legalBody.put("loanAccountId", dto.getLoanAccountId());
+            legalBody.put("customerId",    dto.getCustomerId());
+            legalBody.put("amount",        dto.getAmount());
+            legalClient.onPayment(legalBody);
+        } catch (Exception e) {
+            log.warn("Legal automation failed for loan={} — {}", dto.getLoanAccountId(), e.getMessage());
+        }
+
         return toPaymentResponse(saved);
     }
 
-    // ── REQUEST SETTLEMENT ────────────────────────────────────────────────────
+
 
     public SettlementResponseDTO requestSettlement(SettlementRequestDTO dto) {
         log.info("Settlement request amount={} waiver={} for loan={} customer={}", dto.getSettlementAmount(), dto.getWaiverAmount(), dto.getLoanAccountId(), dto.getCustomerId());
@@ -145,9 +157,7 @@ public class PaymentService {
         return toSettlementResponse(saved);
     }
 
-    // ── APPROVE / REJECT SETTLEMENT ──────────────────────────────────────────
-    // ★ NEW — allows ADMIN to approve or reject a REQUESTED settlement
-    // WHY: Settlements were stuck at REQUESTED forever — no way to change them
+
     public SettlementResponseDTO approveSettlement(Long settlementId, String decision) {
         Settlement s = settlementRepo.findById(settlementId)
                 .orElseThrow(() -> new RuntimeException("Settlement not found: " + settlementId));
@@ -156,7 +166,7 @@ public class PaymentService {
             throw new RuntimeException("Settlement has already been " + s.getApprovalStatus().name().toLowerCase());
         }
 
-        // Set approval status based on decision
+
         if ("APPROVED".equalsIgnoreCase(decision)) {
             s.setApprovalStatus(ApprovalStatus.APPROVED);
             s.setStatus(SettlementStatus.HONORED);   // settlement is now active/honored
@@ -172,7 +182,7 @@ public class PaymentService {
         return toSettlementResponse(settlementRepo.save(s));
     }
 
-    // ── GET ALL ───────────────────────────────────────────────────────────────
+
 
     public List<PTPResponseDTO> getAllPTPs() {
         log.debug("Fetching all PTPs");
@@ -193,7 +203,6 @@ public class PaymentService {
         return ptpRepo.findByLoanAccountId(loanId).stream().map(this::toPTPResponse).collect(Collectors.toList());
     }
 
-    // ── HELPERS ───────────────────────────────────────────────────────────────
 
     private void sendNotification(Long customerId, Long loanAccountId, String message) {
         try {
@@ -209,7 +218,7 @@ public class PaymentService {
         }
     }
 
-    // ── MAPPERS ───────────────────────────────────────────────────────────────
+
 
     private PTPResponseDTO toPTPResponse(PTP p) {
         return PTPResponseDTO.builder()

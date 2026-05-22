@@ -38,6 +38,7 @@ public class StrategyService {
     private final IamClient iamClient;
 
     private final AtomicInteger roundRobinCounter = new AtomicInteger(0);
+    private final AtomicInteger queueRoundRobinCounter = new AtomicInteger(0);
 
     // ── ASSIGN LOAN ───────────────────────────────────────────────────────────
 
@@ -52,7 +53,7 @@ public class StrategyService {
 
         Assignment assignment = new Assignment();
         assignment.setLoanAccountId(loanAccountId);
-        assignment.setQueueId(1L);
+        assignment.setQueueId(pickQueue(bucket, riskBand));
         assignment.setAssignedDate(LocalDate.now());
         assignment.setStatus("OPEN");
 
@@ -103,7 +104,6 @@ public class StrategyService {
         rule.setBucket(dto.getBucket());
         rule.setRiskBand(dto.getRiskBand());
         rule.setPriority(dto.getPriority());
-        rule.setExpression(dto.getExpression());
         rule.setStatus("ACTIVE");
 
         StrategyRule saved = strategyRepo.save(rule);
@@ -130,6 +130,7 @@ public class StrategyService {
         Queue q = new Queue();
         q.setName(dto.getName());
         q.setBucketScope(dto.getBucketScope());
+        q.setRiskBand(dto.getRiskBand());
         q.setTerritory(dto.getTerritory());
         q.setCapacity(dto.getCapacity());
         q.setStatus("ACTIVE");
@@ -164,6 +165,28 @@ public class StrategyService {
         return 1L;
     }
 
+    /**
+     * Picks a queue using round-robin from all ACTIVE queues matching the bucket.
+     * Falls back to queue ID 1 if no matching queue is found.
+     */
+    private Long pickQueue(String bucket, String riskBand) {
+        List<Queue> matchingQueues = queueRepo.findAll()
+                .stream()
+                .filter(q -> "ACTIVE".equals(q.getStatus())
+                          && bucket.equals(q.getBucketScope()))
+                .collect(Collectors.toList());
+
+        if (!matchingQueues.isEmpty()) {
+            int idx = Math.abs(queueRoundRobinCounter.getAndIncrement() % matchingQueues.size());
+            Long picked = matchingQueues.get(idx).getQueueId();
+            log.info("Queue selected: queueId={} bucket={} riskBand={}", picked, bucket, riskBand);
+            return picked;
+        }
+
+        log.warn("No active queue found for bucket={} riskBand={} — defaulting to queue 1", bucket, riskBand);
+        return 1L;
+    }
+
     // ── MAPPERS ───────────────────────────────────────────────────────────────
 
     private AssignmentResponseDTO toAssignmentResponse(Assignment a) {
@@ -182,6 +205,7 @@ public class StrategyService {
                 .queueId(q.getQueueId())
                 .name(q.getName())
                 .bucketScope(q.getBucketScope())
+                .riskBand(q.getRiskBand())
                 .territory(q.getTerritory())
                 .capacity(q.getCapacity())
                 .status(q.getStatus())

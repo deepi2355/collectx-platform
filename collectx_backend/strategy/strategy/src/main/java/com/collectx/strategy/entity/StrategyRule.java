@@ -22,5 +22,4 @@ public class StrategyRule {
     private Integer priority;
 
     private String status;     // ACTIVE / INACTIVE
-    private String expression; // optional DSL/JSON — e.g. {"bucket":"90+","riskBand":"HIGH"}
 }

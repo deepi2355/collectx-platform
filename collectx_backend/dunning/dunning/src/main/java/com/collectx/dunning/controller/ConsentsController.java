@@ -16,15 +16,13 @@ public class ConsentsController {
 
     private final ConsentService consentService;
 
-    // ── UPSERT CONSENT ────────────────────────────────────────────────────────
-    // Creates a new consent record or updates the existing one for the same customer+channel
+
     @PreAuthorize("hasAnyRole('ADMIN','SUPERVISOR')")
     @PutMapping
     public ConsentResponseDTO upsert(@RequestBody ConsentRequestDTO req) {
         return consentService.upsert(req);
     }
 
-    // ── LIST CONSENTS FOR A CUSTOMER ──────────────────────────────────────────
     @PreAuthorize("hasAnyRole('ADMIN','COMPLIANCE','SUPERVISOR')")
     @GetMapping("/{customerId}")
     public List<ConsentResponseDTO> list(@PathVariable Long customerId) {

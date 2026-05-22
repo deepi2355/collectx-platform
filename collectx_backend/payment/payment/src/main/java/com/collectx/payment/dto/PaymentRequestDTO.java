@@ -2,9 +2,7 @@ package com.collectx.payment.dto;
 
 import lombok.Data;
 
-/**
- * DTO for recording a payment.
- */
+
 @Data
 public class PaymentRequestDTO {
     private Long loanAccountId;

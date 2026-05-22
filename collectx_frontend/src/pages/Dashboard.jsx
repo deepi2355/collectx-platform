@@ -10,7 +10,6 @@ import { useAuth } from '../context/AuthContext'
 
 const BUCKET_COLORS = { '0-30': '#10b981', '31-60': '#f59e0b', '61-90': '#f97316', '90+': '#ef4444' }
 
-// Inline SVG icons for stat cards
 const StatIcon = ({ color, bg, children }) => (
   <div className="stat-icon" style={{ background: bg }}>
     <svg viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -28,12 +27,11 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const { user } = useAuth()
 
-  // All authenticated roles can view notifications (backend: isAuthenticated())
-  // If notification access is ever restricted, update this list AND Layout.jsx lockedFor
+  
   const canViewNotifs      = !!user?.role
-  // Strategy assignments — backend allows ADMIN, SUPERVISOR, AGENT only
+ 
   const canViewAssignments = ['ADMIN', 'SUPERVISOR', 'AGENT'].includes(user?.role)
-  // Reports module is locked for AGENT, FIELD, RECOVERY — hide the chart for those roles
+
   const canViewReports     = ['ADMIN', 'SUPERVISOR', 'COMPLIANCE'].includes(user?.role)
 
   useEffect(() => {

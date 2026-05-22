@@ -15,4 +15,5 @@ public class LegalActionRequestDTO {
     private String courtName;
     private String filedDate;    // "yyyy-MM-dd"
     private String notes;
+    private String status;    // optional — defaults to OPEN if not provided
 }

@@ -13,5 +13,4 @@ public class RuleRequestDTO {
     private String bucket;    // "0-30" / "31-60" / "61-90" / "90+"
     private String riskBand;  // LOW / MED / HIGH
     private Integer priority;
-    private String expression; // optional DSL/JSON expression
 }

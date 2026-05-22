@@ -91,11 +91,15 @@ public class PortfolioService {
         LoanRef savedLoan = loanRepository.save(loan);
         log.info("Loan created loanAccountId={} dpd={} bucket={}", savedLoan.getLoanAccountId(), savedLoan.getDpd(), savedLoan.getBucket());
 
+        // riskBand set to ALL — queue is selected by bucket only
+        String riskBand = "ALL";
+
         // Trigger strategy auto-assignment
         Map<String, String> body = new HashMap<>();
         body.put("loanAccountId", savedLoan.getLoanAccountId().toString());
         body.put("bucket", savedLoan.getBucket());
-        body.put("riskBand", "HIGH");
+        body.put("riskBand", riskBand);
+        log.info("Triggering strategy assignment for loanId={} bucket={} riskBand={}", savedLoan.getLoanAccountId(), savedLoan.getBucket(), riskBand);
         strategyClient.assignLoan(body);
 
         return toDTO(savedLoan);

@@ -15,12 +15,12 @@ public class PTP {
     private Long ptpId;
 
     private Long loanAccountId;
-    private Long agentId;           // ✅ required by frontend
-    private Long customerId;        // ✅ required by frontend
+    private Long agentId;
+    private Long customerId;
 
     private Double promisedAmount;
-    private LocalDate promisedDate; // ✅ renamed from promiseDate
-    private String channel;         // ✅ required by frontend (CALL/SMS/EMAIL/VISIT)
+    private LocalDate promisedDate;
+    private String channel;
     private String promisedBy;
 
     @Enumerated(EnumType.STRING)

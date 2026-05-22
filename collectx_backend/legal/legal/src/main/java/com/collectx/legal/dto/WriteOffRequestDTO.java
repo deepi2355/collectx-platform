@@ -12,4 +12,5 @@ public class WriteOffRequestDTO {
     private Double writeOffAmount;
     private String reason;
     private String approvedBy;
+    private String status;    // optional — defaults to DRAFT if not provided
 }

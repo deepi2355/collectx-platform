@@ -1,5 +1,6 @@
 package com.collectx.legal.entity;
 
+import com.collectx.legal.enums.RecoveryStatus;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -19,4 +20,7 @@ public class Recovery {
     private String recoveryType;   // ✅ renamed from source (was enum, now String: CASH/AUCTION/etc.)
     private LocalDate recoveryDate;
     private String notes;
+
+    @Enumerated(EnumType.STRING)
+    private RecoveryStatus status;
 }
